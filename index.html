@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phantasma Ghost Exhibition</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#05050f;overflow:hidden;font-family:Georgia,serif}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%}
+#ui{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+h1{font-size:clamp(2rem,8vw,5rem);letter-spacing:0.3em;color:#e8e8f8;font-weight:400;animation:glow 4s ease-in-out infinite}
+p{font-size:clamp(0.6rem,2vw,1rem);letter-spacing:0.5em;color:#8888bb;margin-top:12px;text-transform:uppercase;animation:fade 3.5s ease-in-out infinite}
+@keyframes glow{0%,100%{opacity:.85;text-shadow:0 0 40px rgba(160,140,220,.5)}50%{opacity:1;text-shadow:0 0 80px rgba(180,160,240,.9),0 0 160px rgba(140,110,220,.4)}}
+@keyframes fade{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:.9;transform:translateY(-4px)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+<h1>PHANTASMA</h1>
+<p>Ghost Exhibition &nbsp;&middot;&nbsp; Enter if you dare</p>
+</div>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+let W,H,t=0;
+function resize(){W=c.width=innerWidth;H=c.height=innerHeight}
+resize();
+window.addEventListener('resize',resize);
+
+// particles
+const pts=Array.from({length:120},()=>({
+  x:Math.random()*1600,y:Math.random()*1000+1000,
+  vx:(Math.random()-.5)*.4,vy:-(0.2+Math.random()*.9),
+  r:.5+Math.random()*2.5,a:.05+Math.random()*.5,life:Math.random()
+}));
+
+// ghosts
+const ghosts=[
+  {x:.5,y:.52,s:1,sp:4,phase:0},
+  {x:.2,y:.56,s:.65,sp:5.5,phase:1.2},
+  {x:.78,y:.58,s:.5,sp:3.8,phase:2.4},
+  {x:.88,y:.32,s:.35,sp:6,phase:0.8}
+];
+
+// bats
+const bats=Array.from({length:5},(_,i)=>({
+  t:i*1.8,sp:.4+Math.random()*.3,
+  rx:300+Math.random()*200,ry:80+Math.random()*60,
+  cx:.3+Math.random()*.4,cy:.2+Math.random()*.15,
+  wing:0,wsp:8+Math.random()*4
+}));
+
+// wisps
+const wisps=[
+  {cx:.12,cy:.7,rx:60,ry:30,t:0,sp:.3,col:'rgba(96,160,216,'},
+  {cx:.82,cy:.68,rx:50,ry:28,t:2,sp:.25,col:'rgba(160,96,200,'},
+  {cx:.38,cy:.75,rx:55,ry:25,t:4,sp:.28,col:'rgba(56,192,120,'},
+  {cx:.62,cy:.5,rx:45,ry:22,t:6,sp:.22,col:'rgba(240,160,64,'}
+];
+
+function drawGhost(x,y,s,alpha){
+  const gx=x,gy=y,gs=s;
+  ctx.save();
+  ctx.globalAlpha=alpha*.18;
+  // glow
+  const gr=ctx.createRadialGradient(gx,gy,0,gx,gy,80*gs);
+  gr.addColorStop(0,'rgba(123,111,160,.6)');
+  gr.addColorStop(1,'rgba(123,111,160,0)');
+  ctx.fillStyle=gr;
+  ctx.beginPath();
+  ctx.arc(gx,gy,80*gs,0,Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha=alpha*.22;
+  // body
+  ctx.fillStyle='rgba(200,190,230,1)';
+  ctx.beginPath();
+  ctx.arc(gx,gy-10*gs,38*gs,Math.PI,0);
+  ctx.quadraticCurveTo(gx+38*gs,gy+30*gs,gx+28*gs,gy+50*gs);
+  ctx.quadraticCurveTo(gx+18*gs,gy+70*gs,gx+8*gs,gy+55*gs);
+  ctx.quadraticCurveTo(gx,gy+75*gs,gx-8*gs,gy+55*gs);
+  ctx.quadraticCurveTo(gx-18*gs,gy+70*gs,gx-28*gs,gy+50*gs);
+  ctx.quadraticCurveTo(gx-38*gs,gy+30*gs,gx-38*gs,gy-10*gs);
+  ctx.fill();
+  // eyes
+  ctx.globalAlpha=alpha*.7;
+  ctx.fillStyle='rgba(112,96,168,1)';
+  ctx.beginPath();ctx.ellipse(gx-12*gs,gy-8*gs,6*gs,8*gs,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(gx+12*gs,gy-8*gs,6*gs,8*gs,0,0,Math.PI*2);ctx.fill();
+  // pupils
+  ctx.fillStyle='rgba(20,8,40,1)';
+  ctx.beginPath();ctx.ellipse(gx-12*gs,gy-8*gs,3*gs,4*gs,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(gx+12*gs,gy-8*gs,3*gs,4*gs,0,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function drawBat(x,y,wing,s){
+  ctx.save();
+  ctx.fillStyle='rgba(42,36,68,.8)';
+  ctx.globalAlpha=.7;
+  const wf=Math.sin(wing)*8*s;
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.bezierCurveTo(x-8*s,y+wf,x-18*s,y+wf*.5,x-20*s,y+4*s);
+  ctx.lineTo(x-14*s,y+2*s);
+  ctx.lineTo(x-20*s,y+8*s);
+  ctx.bezierCurveTo(x-14*s,y+5*s,x-8*s,y+6*s,x,y+4*s);
+  ctx.bezierCurveTo(x+8*s,y+6*s,x+14*s,y+5*s,x+20*s,y+8*s);
+  ctx.lineTo(x+14*s,y+2*s);
+  ctx.lineTo(x+20*s,y+4*s);
+  ctx.bezierCurveTo(x+18*s,y+wf*.5,x+8*s,y+wf,x,y);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCastle(){
+  ctx.save();
+  ctx.fillStyle='#07071a';
+  // ground
+  ctx.fillRect(0,H*.78,W,H*.22);
+  // hill
+  ctx.beginPath();
+  ctx.ellipse(W*.5,H*.8,W*.65,H*.1,0,0,Math.PI*2);
+  ctx.fill();
+  // body
+  ctx.fillRect(W*.28,H*.6,W*.44,H*.22);
+  // towers
+  ctx.fillRect(W*.22,H*.5,W*.1,H*.32);
+  ctx.fillRect(W*.68,H*.5,W*.1,H*.32);
+  // battlements L
+  for(let i=0;i<3;i++){ctx.fillRect(W*.22+i*W*.035,H*.47,W*.022,H*.04);}
+  // battlements R
+  for(let i=0;i<3;i++){ctx.fillRect(W*.68+i*W*.035,H*.47,W*.022,H*.04);}
+  // spires
+  ctx.beginPath();ctx.moveTo(W*.22,H*.5);ctx.lineTo(W*.27,H*.35);ctx.lineTo(W*.32,H*.5);ctx.fill();
+  ctx.beginPath();ctx.moveTo(W*.68,H*.5);ctx.lineTo(W*.73,H*.35);ctx.lineTo(W*.78,H*.5);ctx.fill();
+  // gate
+  ctx.fillStyle='#03030a';
+  ctx.fillRect(W*.43,H*.68,W*.14,H*.14);
+  ctx.beginPath();ctx.arc(W*.5,H*.68,W*.07,Math.PI,0);ctx.fill();
+  ctx.restore();
+}
+
+function drawTree(x,y,s){
+  ctx.save();
+  ctx.strokeStyle='#0d0d1e';
+  ctx.lineWidth=2*s;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-120*s);ctx.stroke();
+  ctx.lineWidth=1.5*s;
+  ctx.beginPath();ctx.moveTo(x,y-60*s);ctx.lineTo(x-35*s,y-90*s);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y-75*s);ctx.lineTo(x-42*s,y-100*s);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y-50*s);ctx.lineTo(x+25*s,y-78*s);ctx.stroke();
+  ctx.restore();
+}
+
+function drawGrave(x,y,s){
+  ctx.save();
+  ctx.fillStyle='#0c0c1e';
+  ctx.beginPath();
+  ctx.roundRect(x-15*s,y-50*s,30*s,50*s,15*s);
+  ctx.fill();
+  ctx.strokeStyle='#181830';
+  ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x,y-58*s);ctx.lineTo(x,y-30*s);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-10*s,y-46*s);ctx.lineTo(x+10*s,y-46*s);ctx.stroke();
+  ctx.restore();
+}
+
+function drawMoon(){
+  ctx.save();
+  const mx=W*.82,my=H*.13,mr=H*.06;
+  // halo
+  const hg=ctx.createRadialGradient(mx,my,mr*.5,mx,my,mr*2.5);
+  hg.addColorStop(0,'rgba(216,208,240,.4)');
+  hg.addColorStop(1,'rgba(16,16,160,0)');
+  ctx.fillStyle=hg;
+  ctx.beginPath();ctx.arc(mx,my,mr*2.5,0,Math.PI*2);ctx.fill();
+  // moon
+  ctx.fillStyle='rgba(221,212,242,.9)';
+  ctx.beginPath();ctx.arc(mx,my,mr,0,Math.PI*2);ctx.fill();
+  // shadow
+  ctx.fillStyle='#05050f';
+  ctx.beginPath();ctx.arc(mx+mr*.4,my-mr*.3,mr,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function drawCandle(x,y,flicker){
+  ctx.save();
+  ctx.fillStyle='#18182c';
+  ctx.fillRect(x-5,y,10,35);
+  // flame
+  const fa=.8+Math.sin(t*15+flicker)*.15;
+  const fg=ctx.createRadialGradient(x,y-8,0,x,y-8,18);
+  fg.addColorStop(0,'rgba(255,224,80,.9)');
+  fg.addColorStop(.5,'rgba(240,120,20,.5)');
+  fg.addColorStop(1,'rgba(240,80,10,0)');
+  ctx.globalAlpha=fa;
+  ctx.fillStyle=fg;
+  ctx.beginPath();ctx.arc(x,y-8,18,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.fillStyle='rgba(255,240,160,.95)';
+  ctx.beginPath();
+  ctx.moveTo(x-3,y);
+  ctx.quadraticCurveTo(x-1,y-8+Math.sin(t*12)*2,x,y-14+Math.sin(t*10)*1.5);
+  ctx.quadraticCurveTo(x+1,y-8+Math.sin(t*12)*2,x+3,y);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStars(){
+  const stars=[
+    [.07,.06,1.5,3.1],[.16,.03,1,4.4],[.27,.07,1.8,2.6],
+    [.40,.04,1.2,3.9],[.58,.03,2,2.3],[.69,.06,1,5.1],
+    [.18,.1,1.5,3.3],[.93,.04,1,4.1],[.76,.02,1.5,2.9],[.10,.13,1,5.5]
+  ];
+  ctx.save();
+  stars.forEach(([fx,fy,r,sp])=>{
+    const a=.3+.55*(.5+.5*Math.sin(t*sp));
+    ctx.globalAlpha=a;
+    ctx.fillStyle='#d8d0ee';
+    ctx.beginPath();ctx.arc(W*fx,H*fy,r,0,Math.PI*2);ctx.fill();
+  });
+  ctx.restore();
+}
+
+function draw(){
+  t+=.016;
+  ctx.clearRect(0,0,W,H);
+
+  // bg
+  ctx.fillStyle='#05050f';
+  ctx.fillRect(0,0,W,H);
+
+  // ambient
+  const ag=ctx.createRadialGradient(W*.5,H*.5,0,W*.5,H*.5,W*.6);
+  ag.addColorStop(0,'rgba(123,111,160,.12)');
+  ag.addColorStop(1,'rgba(123,111,160,0)');
+  ctx.fillStyle=ag;
+  ctx.fillRect(0,0,W,H);
+
+  drawMoon();
+  drawStars();
+  drawCastle();
+
+  // trees
+  drawTree(W*.2,H*.78,W/1400);
+  drawTree(W*.82,H*.78,W/1400);
+
+  // graves
+  drawGrave(W*.1,H*.8,W/1400);
+  drawGrave(W*.15,H*.79,W/1400);
+  drawGrave(W*.85,H*.8,W/1400);
+  drawGrave(W*.9,H*.79,W/1400);
+
+  // mist
+  ctx.save();
+  [
+    {x:.5,rx:.65,ry:.06,a:.5},
+    {x:.25,rx:.38,ry:.04,a:.35},
+    {x:.75,rx:.34,ry:.035,a:.32}
+  ].forEach(m=>{
+    const ox=Math.sin(t*.3+m.x)*20;
+    const mg=ctx.createRadialGradient(W*m.x+ox,H*.82,0,W*m.x+ox,H*.82,W*m.rx);
+    mg.addColorStop(0,'rgba(22,22,44,.7)');
+    mg.addColorStop(1,'rgba(22,22,44,0)');
+    ctx.fillStyle=mg;
+    ctx.globalAlpha=m.a;
+    ctx.beginPath();ctx.ellipse(W*m.x+ox,H*.82,W*m.rx,H*m.ry,0,0,Math.PI*2);ctx.fill();
+  });
+  ctx.restore();
+
+  // wisps
+  wisps.forEach(w=>{
+    w.t+=w.sp*.016;
+    const wx=W*w.cx+Math.cos(w.t)*w.rx;
+    const wy=H*w.cy+Math.sin(w.t)*w.ry;
+    ctx.save();
+    const pulse=.6+.4*Math.sin(w.t*2.5);
+    const wg=ctx.createRadialGradient(wx,wy,0,wx,wy,22);
+    wg.addColorStop(0,w.col+''+(.8*pulse).toFixed(2)+')');
+    wg.addColorStop(1,w.col+'0)');
+    ctx.fillStyle=wg;
+    ctx.beginPath();ctx.arc(wx,wy,22,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=.9;
+    ctx.fillStyle=w.col+'.9)';
+    ctx.beginPath();ctx.arc(wx,wy,5,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  });
+
+  // ghosts
+  ghosts.forEach(g=>{
+    const gy=H*g.y+Math.sin(t/g.sp+g.phase)*22*g.s;
+    drawGhost(W*g.x,gy,g.s*W/900,1);
+  });
+
+  // bats
+  bats.forEach(b=>{
+    b.t+=b.sp*.016;
+    b.wing+=b.wsp*.016;
+    const bx=W*b.cx+Math.cos(b.t)*b.rx;
+    const by=H*b.cy+Math.sin(b.t*.7)*b.ry;
+    drawBat(bx,by,b.wing,W/1400);
+  });
+
+  // candles
+  drawCandle(W*.07,H*.78,0);
+  drawCandle(W*.93,H*.78,1.5);
+  drawCandle(W*.43,H*.82,3);
+  drawCandle(W*.57,H*.82,1.8);
+
+  // particles
+  ctx.save();
+  pts.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.life+=.002;
+    if(p.life>1){p.x=Math.random()*W;p.y=H+Math.random()*80;p.life=0;}
+    const fade=p.life<.1?p.life*10:p.life>.8?(1-p.life)*5:1;
+    ctx.globalAlpha=p.a*fade*.5;
+    ctx.fillStyle='rgba(175,155,225,1)';
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+  });
+  ctx.restore();
+
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
